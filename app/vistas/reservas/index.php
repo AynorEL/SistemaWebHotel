@@ -1,71 +1,29 @@
-php
-<?php
-// Incluir el controlador de reservas
-require __DIR__ . '/../../controladores/ReservaControlador.php';
-
-// Incluir la barra lateral (si es necesario)
-require __DIR__ . '/../../parciales/barra_lateral.php';
-
-// Obtener la lista de reservas desde el controlador
-$reservaControlador = new ReservaControlador($conn);
-$reservas = $reservaControlador->obtenerReservas();
-?>
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Listado de Reservas</title>
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body>
-
-<!-- Incluir la barra lateral -->
-<div class="container mt-5">
-    <h1>Listado de Reservas</h1>
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>ID Reserva</th>
-                <th>Cliente (DNI)</th>
-                <th>Usuario</th>
-                <th>Habitación</th>
-                <th>Tipo Habitación</th>
-                <th>Estado Habitación</th>
-                <th>Precio</th>
-                <th>Fecha Inicio</th>
-                <th>Fecha Salida</th>
-                <th>Pago</th>
-                <th>Tipo Pago</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
+<?php $colores = [1 => 'warning text-dark', 2 => 'primary', 3 => 'success', 4 => 'secondary']; ?>
+<form class="row g-2 mb-3" method="get">
+    <div class="col-12 col-md-6"><input name="q" value="<?= e($busqueda) ?>" class="form-control" placeholder="Buscar por cliente, DNI o habitación"></div>
+    <div class="col-8 col-md-4"><select name="estado" class="form-select"><option value="0">Todos los estados</option>
+        <?php foreach ($estados as $s): ?><option value="<?= $s['id_estado_reserva'] ?>" <?= $fEstado == $s['id_estado_reserva'] ? 'selected' : '' ?>><?= e($s['nombre']) ?></option><?php endforeach; ?>
+    </select></div>
+    <div class="col-4 col-md-2"><button class="btn btn-outline-primary w-100"><i class="fa fa-filter"></i></button></div>
+</form>
+<div class="card"><div class="table-responsive">
+    <table class="table table-hover mb-0">
+        <thead><tr><th>#</th><th>Cliente</th><th>Hab.</th><th>Llegada</th><th>Salida</th><th>Total</th><th>Pagado</th><th>Estado</th><th></th></tr></thead>
         <tbody>
-            <?php foreach ($reservas as $reserva): ?>
-                <tr>
-                    <td><?php echo $reserva['id_reserva']; ?></td>
-                    <td><?php echo $reserva['fk_dni']; ?></td>
-                    <td><?php echo $reserva['usuario']; ?></td>
-                    <td><?php echo $reserva['numero_habitacion']; ?></td>
-                    <td><?php echo $reserva['nom_tipo']; ?></td>
-                    <td><?php echo $reserva['nombre_estado']; ?></td>
-                    <td><?php echo $reserva['precio']; ?></td>
-                    <td><?php echo $reserva['fecha_inicio']; ?></td>
-                    <td><?php echo $reserva['fecha_salida']; ?></td>
-                    <td><?php echo $reserva['fecha_pago']; ?></td>
-                    <td><?php echo $reserva['nombre_tipo']; ?></td>
-                    <td>
-                        <a href="editar.php?id=<?php echo $reserva['id_reserva']; ?>" class="btn btn-warning">Editar</a>
-                        <a href="eliminar.php?id=<?php echo $reserva['id_reserva']; ?>" class="btn btn-danger" onclick="return confirm('¿Estás seguro de eliminar esta reserva?');">Eliminar</a>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
+        <?php foreach ($reservas as $r): ?>
+            <tr>
+                <td><?= $r['id_reserva'] ?></td>
+                <td><?= e($r['cliente']) ?><div class="small text-muted"><?= e($r['dni']) ?></div></td>
+                <td><?= e($r['numero_habitacion']) ?> <span class="small text-muted"><?= e($r['nom_tipo']) ?></span></td>
+                <td><?= e($r['fecha_inicio']) ?></td>
+                <td><?= e($r['fecha_salida']) ?></td>
+                <td><?= soles($r['precio']) ?></td>
+                <td class="<?= $r['pagado'] >= $r['precio'] ? 'text-success' : 'text-danger' ?>"><?= soles($r['pagado']) ?></td>
+                <td><span class="badge bg-<?= $colores[$r['fk_id_estados_reserva']] ?? 'dark' ?>"><?= e($r['estado']) ?></span></td>
+                <td><a href="reserva.php?id=<?= $r['id_reserva'] ?>" class="btn btn-sm btn-outline-primary">Ver</a></td>
+            </tr>
+        <?php endforeach; ?>
+        <?php if (!$reservas): ?><tr><td colspan="9" class="text-center text-muted py-4">No hay reservas.</td></tr><?php endif; ?>
         </tbody>
     </table>
-</div>
-
-<!-- Bootstrap JS -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+</div></div>

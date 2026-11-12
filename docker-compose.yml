@@ -1,0 +1,20 @@
+# Levanta la demo completa:  docker compose up  →  http://localhost:8080
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: root_demo
+      MARIADB_USER: hotel
+      MARIADB_PASSWORD: hotel_demo
+      MARIADB_DATABASE: bdhotel
+    volumes:
+      - ./configuracion/DbHotel.sql:/docker-entrypoint-initdb.d/01-esquema.sql:ro
+  web:
+    build: .
+    ports: ["8080:80"]
+    environment:
+      DB_HOST: db
+      DB_USER: hotel
+      DB_PASS: hotel_demo
+      DB_NAME: bdhotel
+    depends_on: [db]

@@ -1,6 +1,3 @@
 <?php
-// Redirigir automáticamente al login
-header('Location: login.php');
-exit();
-?>
- 
+require __DIR__ . '/../app/nucleo.php';
+redirigir(usuarioActual() ? 'dashboard.php' : 'login.php');

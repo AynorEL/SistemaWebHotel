@@ -48,3 +48,4 @@ probar_conexion.php
 
 # Ignorar configuraciones locales
 configuracion_app.php
+configuracion/config.local.php

@@ -1,63 +1,123 @@
 <?php
-class Usuario {
-    private $conn;
+class Usuario
+{
+    public function __construct(private mysqli $db) {}
 
-    // Constructor que recibe la conexión a la base de datos
-    public function __construct($conexion) {
-        $this->conn = $conexion;
-    }
-
-    // Función para obtener usuarios activos
-    public function obtenerUsuarios() {
-        $sql = "SELECT u.id_usuario, CONCAT_WS(' ', p.nombres, p.apellidos) AS NOMBRES, p.direccion, p.correo, u.usuario, p.celular, r.cargo 
-                FROM usuarios u 
-                INNER JOIN personas p ON u.fk_dni = p.dni
-                INNER JOIN roles r ON u.fk_idrol = r.id_rol
-                WHERE u.fk_id_estado = 1
-                ORDER BY u.id_usuario ASC"; // Agregamos ORDER BY
-        $result = $this->conn->query($sql);
-    
-        $usuarios = [];
-        if ($result->num_rows > 0) {
-            while ($row = $result->fetch_assoc()) {
-                $usuarios[] = $row;
-            }
+    /** Devuelve el usuario si las credenciales son correctas. Migra contraseñas MD5 antiguas. */
+    public function autenticar(string $usuario, string $password): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT u.id_usuario, u.usuario, u.password, u.fk_idrol, r.cargo,
+                    CONCAT_WS(' ', p.nombres, p.apellidos) AS nombre
+             FROM usuarios u
+             JOIN personas p ON p.dni = u.fk_dni
+             JOIN roles r ON r.id_rol = u.fk_idrol
+             WHERE u.usuario = ? AND u.fk_id_estado = 1"
+        );
+        $stmt->bind_param('s', $usuario);
+        $stmt->execute();
+        $fila = $stmt->get_result()->fetch_assoc();
+        if (!$fila) {
+            return null;
         }
-    
-        return $usuarios;
+        $valido = password_verify($password, $fila['password']);
+        if (!$valido && strlen($fila['password']) === 32 && hash_equals($fila['password'], md5($password))) {
+            $valido = true; // contraseña antigua en MD5 -> se actualiza a bcrypt
+            $nuevo = password_hash($password, PASSWORD_DEFAULT);
+            $up = $this->db->prepare('UPDATE usuarios SET password = ? WHERE id_usuario = ?');
+            $up->bind_param('si', $nuevo, $fila['id_usuario']);
+            $up->execute();
+        }
+        if (!$valido) {
+            return null;
+        }
+        return [
+            'id' => (int) $fila['id_usuario'],
+            'usuario' => $fila['usuario'],
+            'nombre' => $fila['nombre'],
+            'rol' => (int) $fila['fk_idrol'],
+            'cargo' => $fila['cargo'],
+        ];
     }
-    
-    // Función para crear un usuario
-    public function crear($dni, $nombres, $apellidos, $direccion, $celular, $correo, $usuario, $password, $rol) {
-        $sql_persona = "INSERT INTO personas (dni, nombres, apellidos, direccion, celular, correo) 
-                        VALUES (?, ?, ?, ?, ?, ?)";
-        $stmt_persona = $this->conn->prepare($sql_persona);
-        $stmt_persona->bind_param("ssssss", $dni, $nombres, $apellidos, $direccion, $celular, $correo);
-        $stmt_persona->execute();
 
-        $password_encrypted = md5($password);
-        $sql_usuario = "INSERT INTO usuarios (usuario, password, fk_idrol, fk_dni, fk_id_estado) 
-                        VALUES (?, ?, ?, ?, 1)";
-        $stmt_usuario = $this->conn->prepare($sql_usuario);
-        $stmt_usuario->bind_param("ssis", $usuario, $password_encrypted, $rol, $dni);
-        return $stmt_usuario->execute();
+    public function listar(): array
+    {
+        return $this->db->query(
+            "SELECT u.id_usuario, u.usuario, u.fk_id_estado, u.fk_idrol, r.cargo, e.nom_estado,
+                    p.dni, p.nombres, p.apellidos, p.celular, p.correo, p.direccion
+             FROM usuarios u
+             JOIN personas p ON p.dni = u.fk_dni
+             JOIN roles r ON r.id_rol = u.fk_idrol
+             JOIN estados e ON e.id_estado = u.fk_id_estado
+             ORDER BY u.id_usuario"
+        )->fetch_all(MYSQLI_ASSOC);
     }
 
-    // Función para actualizar un usuario
-    public function actualizar($id_usuario, $nombres, $apellidos, $direccion, $celular, $correo, $usuario, $password, $rol) {
-        $sql_persona = "UPDATE personas 
-                        SET nombres = ?, apellidos = ?, direccion = ?, celular = ?, correo = ? 
-                        WHERE dni = (SELECT fk_dni FROM usuarios WHERE id_usuario = ?)";
-        $stmt_persona = $this->conn->prepare($sql_persona);
-        $stmt_persona->bind_param("sssssi", $nombres, $apellidos, $direccion, $celular, $correo, $id_usuario);
-        $stmt_persona->execute();
+    public function obtener(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            "SELECT u.id_usuario, u.usuario, u.fk_idrol, u.fk_id_estado, p.*
+             FROM usuarios u JOIN personas p ON p.dni = u.fk_dni WHERE u.id_usuario = ?"
+        );
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_assoc() ?: null;
+    }
 
-        $password_encrypted = md5($password);
-        $sql_usuario = "UPDATE usuarios 
-                        SET usuario = ?, password = ?, fk_idrol = ? 
-                        WHERE id_usuario = ?";
-        $stmt_usuario = $this->conn->prepare($sql_usuario);
-        $stmt_usuario->bind_param("ssii", $usuario, $password_encrypted, $rol, $id_usuario);
-        return $stmt_usuario->execute();
+    public function roles(): array
+    {
+        return $this->db->query('SELECT id_rol, cargo FROM roles ORDER BY id_rol')->fetch_all(MYSQLI_ASSOC);
+    }
+
+    public function existeUsuario(string $usuario, int $excluirId = 0): bool
+    {
+        $stmt = $this->db->prepare('SELECT 1 FROM usuarios WHERE usuario = ? AND id_usuario <> ?');
+        $stmt->bind_param('si', $usuario, $excluirId);
+        $stmt->execute();
+        return (bool) $stmt->get_result()->fetch_row();
+    }
+
+    public function crear(array $persona, string $usuario, string $password, int $rol): void
+    {
+        $this->db->begin_transaction();
+        try {
+            Persona::guardar($this->db, $persona);
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+            $stmt = $this->db->prepare('INSERT INTO usuarios (usuario, password, fk_idrol, fk_dni, fk_id_estado) VALUES (?, ?, ?, ?, 1)');
+            $stmt->bind_param('ssis', $usuario, $hash, $rol, $persona['dni']);
+            $stmt->execute();
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    public function actualizar(int $id, array $persona, string $usuario, string $password, int $rol): void
+    {
+        $this->db->begin_transaction();
+        try {
+            Persona::guardar($this->db, $persona);
+            if ($password !== '') {
+                $hash = password_hash($password, PASSWORD_DEFAULT);
+                $stmt = $this->db->prepare('UPDATE usuarios SET usuario = ?, fk_idrol = ?, password = ? WHERE id_usuario = ?');
+                $stmt->bind_param('sisi', $usuario, $rol, $hash, $id);
+            } else {
+                $stmt = $this->db->prepare('UPDATE usuarios SET usuario = ?, fk_idrol = ? WHERE id_usuario = ?');
+                $stmt->bind_param('sii', $usuario, $rol, $id);
+            }
+            $stmt->execute();
+            $this->db->commit();
+        } catch (Throwable $e) {
+            $this->db->rollback();
+            throw $e;
+        }
+    }
+
+    public function cambiarEstado(int $id): void
+    {
+        $stmt = $this->db->prepare('UPDATE usuarios SET fk_id_estado = IF(fk_id_estado = 1, 2, 1) WHERE id_usuario = ?');
+        $stmt->bind_param('i', $id);
+        $stmt->execute();
     }
 }

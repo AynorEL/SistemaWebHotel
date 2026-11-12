@@ -1,137 +1,63 @@
-<?php
-include_once(__DIR__ . '/../../../configuracion/base_datos.php');
-include_once(__DIR__ . '/../../controladores/HabitacionControlador.php');
-
-$habitacionControlador = new HabitacionControlador();
-$habitaciones = $habitacionControlador->listarHabitaciones();
-
-// Obtener los tipos de habitación y estados para los select
-$tipos_habitacion = $habitacionControlador->obtenerTiposHabitacion();
-$estados_habitacion = $habitacionControlador->obtenerEstadosHabitacion();
-?>
-
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Lista de Habitaciones</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Font Awesome CSS -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
-    <!-- Estilos personalizados -->
-    <style>
-        .sortable:hover {
-            cursor: pointer;
-            text-decoration: underline;
-        }
-        .modal-body {
-    max-height: 500px;
-    overflow-y: auto;
-}
-    </style>
-</head>
-<body>
-
-<div class="container mt-5">
-    <h2 class="text-center">Lista de Habitaciones</h2>
-
-    <!-- Barra de búsqueda y filtros -->
-    <div class="row mb-3">
-        <div class="col-md-4">
-            <input type="text" id="buscarHabitacion" class="form-control" placeholder="Buscar habitación...">
-        </div>
-        <div class="col-md-4">
-            <select id="filtroTipo" class="form-control">
-                <option value="">Filtrar por Tipo</option>
-                <?php foreach ($tipos_habitacion as $tipo): ?>
-                    <option value="<?= $tipo['id_tipo'] ?>"><?= $tipo['nom_tipo'] ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div class="col-md-4">
-            <select id="filtroEstado" class="form-control">
-                <option value="">Filtrar por Estado</option>
-                <?php foreach ($estados_habitacion as $estado): ?>
-                    <option value="<?= $estado['id_estado_habitacion'] ?>"><?= $estado['nombre_estado'] ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
+<?php $colores = [1 => 'success', 2 => 'danger', 3 => 'secondary']; ?>
+<form class="row g-2 mb-3" method="get">
+    <div class="col-12 col-md-5"><input name="q" value="<?= e($busqueda) ?>" class="form-control" placeholder="Buscar por número o descripción"></div>
+    <div class="col-6 col-md-3">
+        <select name="tipo" class="form-select"><option value="0">Todos los tipos</option>
+            <?php foreach ($tipos as $t): ?><option value="<?= $t['id_tipo'] ?>" <?= $fTipo == $t['id_tipo'] ? 'selected' : '' ?>><?= e($t['nom_tipo']) ?></option><?php endforeach; ?>
+        </select>
     </div>
-
-    <!-- Botón para agregar nueva habitación -->
-    <button class="btn btn-primary mb-3" data-toggle="modal" data-target="#modalCrearHabitacion">
-        <i class="fa fa-plus"></i> Agregar Habitación
-    </button>
-
-    <!-- Tabla de habitaciones -->
+    <div class="col-6 col-md-2">
+        <select name="estado" class="form-select"><option value="0">Todos los estados</option>
+            <?php foreach ($estados as $s): ?><option value="<?= $s['id_estado_habitacion'] ?>" <?= $fEstado == $s['id_estado_habitacion'] ? 'selected' : '' ?>><?= e($s['nombre_estado']) ?></option><?php endforeach; ?>
+        </select>
+    </div>
+    <div class="col-12 col-md-2"><button class="btn btn-outline-primary w-100"><i class="fa fa-filter"></i> Filtrar</button></div>
+</form>
+<div class="card mb-4">
     <div class="table-responsive">
-        <table class="table table-striped table-bordered">
-            <thead class="thead-dark">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>N°</th><th>Descripción</th><th>Tipo</th><th>Tarifa</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead>
+            <tbody>
+            <?php foreach ($habitaciones as $h): ?>
                 <tr>
-                    <th id="sortID" class="sortable">ID</th>
-                    <th id="sortNumero" class="sortable">Número</th>
-                    <th>Descripción</th>
-                    <th id="sortTipo" class="sortable">Tipo</th>
-                    <th id="sortEstado" class="sortable">Estado</th>
-                    <th>Acciones</th>
+                    <td class="fw-bold"><?= e($h['numero_habitacion']) ?></td>
+                    <td><?= e($h['descripcion']) ?></td>
+                    <td><?= e($h['nom_tipo']) ?></td>
+                    <td><?= soles($h['precio_noche']) ?></td>
+                    <td><span class="badge bg-<?= $colores[$h['fk_id_estado_habitacion']] ?? 'dark' ?>"><?= e($h['nombre_estado']) ?></span></td>
+                    <td class="text-end text-nowrap">
+                        <a href="habitaciones.php?accion=editar&id=<?= $h['id_habitacion'] ?>" class="btn btn-sm btn-outline-secondary" title="Editar"><i class="fa fa-pen"></i></a>
+                        <form method="post" class="d-inline" data-confirmar="¿Eliminar la habitación <?= e($h['numero_habitacion']) ?>?">
+                            <?= campo_csrf() ?><input type="hidden" name="op" value="eliminar"><input type="hidden" name="id" value="<?= $h['id_habitacion'] ?>">
+                            <button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="fa fa-trash"></i></button>
+                        </form>
+                    </td>
                 </tr>
-            </thead>
-            <tbody id="listaHabitaciones">
-                <!-- Aquí se cargarán dinámicamente las habitaciones -->
-                <?php while($habitacion = $habitaciones->fetch_assoc()) { ?>
-                    <tr>
-                        <td><?= $habitacion['id_habitacion'] ?></td>
-                        <td><?= $habitacion['numero_habitacion'] ?></td>
-                        <td><?= $habitacion['descripcion'] ?></td>
-                        <td><?= $habitacion['tipo_habitacion'] ?></td>
-                        <td><?= $habitacion['estado_habitacion'] ?></td>
-                        <td>
-                            <a href="#" class="btn btn-sm btn-warning editarHabitacion" data-id="<?= $habitacion['id_habitacion'] ?>">
-                                <i class="fa fa-edit"></i>
-                            </a>
-                            <a href="#" class="btn btn-sm btn-danger eliminarHabitacion" data-id="<?= $habitacion['id_habitacion'] ?>">
-                                <i class="fa fa-trash"></i>
-                            </a>
-                        </td>
-                    </tr>
-                <?php } ?>
+            <?php endforeach; ?>
+            <?php if (!$habitaciones): ?><tr><td colspan="6" class="text-center text-muted py-4">No se encontraron habitaciones.</td></tr><?php endif; ?>
             </tbody>
         </table>
     </div>
-
-    <!-- Paginación -->
-    <nav>
-        <ul class="pagination justify-content-center" id="paginacionHabitaciones">
-            <!-- Paginación generada dinámicamente -->
-        </ul>
-    </nav>
 </div>
-
-<!-- Modal Crear Habitación -->
-<div class="modal fade" id="modalCrearHabitacion" tabindex="-1" role="dialog" aria-labelledby="modalCrearHabitacionLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <?php include 'crear.php'; ?> <!-- Contenido del modal de creación -->
-        </div>
+<?php if ($totalPaginas > 1): ?>
+<nav><ul class="pagination justify-content-center">
+    <?php for ($i = 1; $i <= $totalPaginas; $i++): ?>
+        <li class="page-item <?= $i === $pagina ? 'active' : '' ?>"><a class="page-link" href="?<?= e(http_build_query(['q' => $busqueda, 'tipo' => $fTipo, 'estado' => $fEstado, 'pagina' => $i])) ?>"><?= $i ?></a></li>
+    <?php endfor; ?>
+</ul></nav>
+<?php endif; ?>
+<?php if (esAdmin()): ?>
+<div class="card">
+    <div class="card-header bg-white fw-semibold">Tarifas por tipo (por noche)</div>
+    <div class="card-body">
+        <form method="post" class="row g-2 align-items-end">
+            <?= campo_csrf() ?><input type="hidden" name="op" value="precio">
+            <?php foreach ($tipos as $t): ?>
+                <div class="col-6 col-md-2"><label class="form-label small"><?= e($t['nom_tipo']) ?></label>
+                    <input type="number" step="0.01" min="0" name="precio[<?= $t['id_tipo'] ?>]" value="<?= e($t['precio_noche']) ?>" class="form-control"></div>
+            <?php endforeach; ?>
+            <div class="col-12 col-md-2"><button class="btn btn-outline-primary w-100">Guardar tarifas</button></div>
+        </form>
     </div>
 </div>
-
-<!-- Modal Actualizar Habitación -->
-<div class="modal fade" id="modalActualizarHabitacion" tabindex="-1" role="dialog" aria-labelledby="modalActualizarHabitacionLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <!-- Aquí el contenido se cargará dinámicamente con AJAX -->
-        </div>
-    </div>
-</div>
-<!-- SweetAlert2 JS -->
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-<!-- jQuery y Bootstrap JS -->
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/SistemaWebHotel/public/js/habitacion.js"></script>
-</body>
-</html>
+<?php endif; ?>

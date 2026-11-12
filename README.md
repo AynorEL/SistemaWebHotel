@@ -1,47 +1,78 @@
 # SistemaWebHotel
 
-Este es un sistema de gestión hotelera desarrollado en PHP con Bootstrap, utilizando una arquitectura MVC (Modelo-Vista-Controlador). El sistema permite gestionar reservas, clientes, habitaciones, pagos y generar reportes.
+Sistema web de gestión hotelera en **PHP 8 + MySQL/MariaDB + Bootstrap 5**: reservas con control de
+disponibilidad, check-in / check-out, habitaciones, clientes, registro de pagos y usuarios con roles.
+Funciona en computadora y en celular.
 
-![Vista del Dashboard](public/img/index.png)
-![Vista del Usurio](public/img/usuarios.png)
+| Panel (celular) | Detalle de reserva |
+|---|---|
+| ![Panel](docs/capturas/movil-2-panel.png) | ![Reserva](docs/capturas/pc-5-detalle-reserva.png) |
 
+## Funciones
 
-## Tabla de Contenidos
-1. [Descripción General](#descripción-general)
-2. [Requisitos](#requisitos)
-3. [Instalación](#instalación)
-4. [Estructura del Proyecto](#estructura-del-proyecto)
-5. [Uso](#uso)
-6. [Archivos Importantes](#archivos-importantes)
-7. [Mantenimiento](#mantenimiento)
+- **Inicio de sesión** con contraseñas cifradas (bcrypt), protección CSRF y roles
+  (Administrador / Recepcionista). Las contraseñas MD5 antiguas se actualizan solas al iniciar sesión.
+- **Panel**: habitaciones ocupadas/disponibles, reservas por llegar, ingresos del día y del mes.
+- **Reservas**: crear, editar, cancelar; el sistema impide reservar una habitación ya ocupada en esas
+  fechas y calcula el total (noches × tarifa). Check-in marca la habitación como *Ocupada* y
+  check-out la deja *Disponible* (solo si no hay saldo pendiente).
+- **Pagos**: se registran desde cada reserva, con saldo pendiente. **Es una demostración: no se conecta
+  a bancos ni pasarelas y no cobra dinero real.**
+- **Habitaciones**: CRUD, búsqueda, filtros por tipo/estado, paginación y tarifas por tipo.
+- **Clientes**: CRUD con validación de DNI, celular y correo.
+- **Usuarios** (solo administrador): crear, editar, activar/desactivar.
 
----
+## Cuentas de demostración (datos ficticios)
 
-## Descripción General
+| Rol | Usuario | Contraseña |
+|---|---|---|
+| Administrador | `admin` | `Admin123` |
+| Recepcionista | `recepcion` | `Recepcion123` |
 
-El **SistemaWebHotel** permite a los administradores gestionar las actividades diarias de un hotel, como el control de habitaciones, la gestión de reservas, la administración de pagos, y la generación de reportes. También incluye autenticación para proteger las páginas internas del sistema.
+## Cómo ejecutarlo
 
-## Requisitos
+### Opción A: XAMPP (Windows)
+1. Copia la carpeta en `C:\xampp\htdocs\SistemaWebHotel`.
+2. Abre phpMyAdmin → **Importar** → `configuracion/DbHotel.sql` (crea la base `bdhotel` con datos de prueba).
+3. Entra a `http://localhost/SistemaWebHotel/public`.
 
-- XAMPP o cualquier servidor local que soporte PHP y MySQL.
-- PHP versión 7.4 o superior.
-- MySQL/MariaDB para la base de datos.
-- Composer (opcional) si se incluyen dependencias externas.
+Si tu MySQL tiene otra contraseña, crea `configuracion/config.local.php`:
+```php
+<?php return ['user' => 'root', 'pass' => 'tu_clave', 'name' => 'bdhotel'];
+```
 
-## Instalación
+### Opción B: Docker
+```bash
+docker compose up --build
+```
+Abre `http://localhost:8080`.
 
-1. Clona el repositorio en tu servidor local:
-    ```bash
-    git clone https://github.com/AynorEL/SistemaWebHotel.git
-    ```
+### Opción C: hosting
+Sube el proyecto, importa `configuracion/DbHotel.sql` y define las variables de entorno
+`DB_HOST`, `DB_USER`, `DB_PASS`, `DB_NAME` (o usa `config.local.php`). La carpeta pública es `public/`.
 
-2. Configura la base de datos:
-    - Importa el archivo SQL desde `sql/` en phpMyAdmin para crear las tablas necesarias.
-    - Edita el archivo `.env` con las credenciales de tu base de datos.
+## Estructura
 
-3. Asegúrate de que Apache y MySQL están corriendo en XAMPP o tu servidor local.
+```
+app/
+  nucleo.php            sesión, seguridad (CSRF, escape), utilidades
+  modelos/              Usuario, Persona, Cliente, Habitacion, Reserva, Pago (consultas preparadas)
+  vistas/               plantillas (layouts, habitaciones, reservas, clientes)
+configuracion/
+  base_datos.php        conexión (variables de entorno o config.local.php)
+  DbHotel.sql           esquema + datos ficticios
+public/                 páginas: login, dashboard, reservas, reserva, habitaciones, clientes, pagos, usuarios
+  vendor/               Bootstrap 5.3 y Font Awesome 6.5 locales (no depende de CDN)
+pruebas/recorrido.sh    prueba automática del recorrido completo (25 verificaciones)
+docs/capturas/          capturas de pantalla para el portafolio
+```
 
-4. Accede a la carpeta `public` desde el navegador:
-    ```bash
-    http://localhost/SistemaWebHotel/public
-    ```
+## Pruebas
+
+Con el servidor levantado (`php -S 127.0.0.1:8081 -t public`) y la base recién importada:
+```bash
+bash pruebas/recorrido.sh
+```
+Verifica: login correcto/incorrecto, crear cliente, crear reserva, rechazo de reservas cruzadas y fechas
+inválidas, check-in, bloqueo de check-out con saldo, pago, check-out, CRUD de habitaciones, usuarios,
+CSRF y permisos por rol.
