@@ -6,7 +6,7 @@ Funciona en computadora y en celular.
 
 | Panel (celular) | Detalle de reserva |
 |---|---|
-| ![Panel](docs/capturas/movil-2-panel.png) | ![Reserva](docs/capturas/pc-5-detalle-reserva.png) |
+| ![Panel](docs/capturas/movil-2-panel.jpg) | ![Reserva](docs/capturas/pc-5-detalle-reserva.jpg) |
 
 ## Funciones
 
