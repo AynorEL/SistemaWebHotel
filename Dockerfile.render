@@ -1,0 +1,29 @@
+# Demo pública en Render (plan gratuito): PHP 8.3 + Apache + MariaDB en UN solo contenedor.
+# La base de datos se carga al construir la imagen, así que cada reinicio vuelve a los datos de demostración.
+FROM php:8.3-apache
+
+RUN apt-get update && apt-get install -y --no-install-recommends mariadb-server \
+    && docker-php-ext-install mysqli \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+# Configuración ligera para caber en los 512 MB del plan gratuito
+COPY docker/mariadb-demo.cnf /etc/mysql/mariadb.conf.d/99-demo.cnf
+COPY docker/apache-demo.conf /etc/apache2/conf-enabled/zz-demo.conf
+
+COPY . /var/www/html/
+RUN sed -ri 's#DocumentRoot /var/www/html#DocumentRoot /var/www/html/public#' /etc/apache2/sites-available/000-default.conf \
+    && sed -i 's/\r$//' docker/*.sh \
+    && sh docker/preparar-bd.sh \
+    && echo 'auto_prepend_file=/var/www/html/docker/demo-publica.php' > /usr/local/etc/php/conf.d/zz-demo.ini \
+    && printf 'User-agent: *\nDisallow: /\n' > public/robots.txt \
+    && printf 'ok' > public/salud.txt \
+    && rm -rf pruebas docs *.md docker-compose.yml Dockerfile
+
+ENV DB_HOST=127.0.0.1 \
+    DB_PORT=3306 \
+    DB_USER=hotel \
+    DB_PASS=hotel_demo \
+    DB_NAME=bdhotel
+
+CMD ["sh", "/var/www/html/docker/iniciar-demo.sh"]

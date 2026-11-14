@@ -1,0 +1,10 @@
+# Blueprint de Render: demo pública del Sistema de Gestión Hotelera (plan gratuito)
+services:
+  - type: web
+    name: hotel-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /salud.txt
+    autoDeploy: true
