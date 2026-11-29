@@ -4,6 +4,9 @@ Sistema web de gestión hotelera en **PHP 8 + MySQL/MariaDB + Bootstrap 5**: res
 disponibilidad, check-in / check-out, habitaciones, clientes, registro de pagos y usuarios con roles.
 Funciona en computadora y en celular.
 
+**🔗 Demo en vivo:** [hotel-demo-cbx3.onrender.com](https://hotel-demo-cbx3.onrender.com/) — entra como
+administrador con `admin` / `Admin123`. La primera carga tarda ~1 minuto porque el servidor gratuito se duerme.
+
 | Panel (celular) | Detalle de reserva |
 |---|---|
 | ![Panel](docs/capturas/movil-2-panel.jpg) | ![Reserva](docs/capturas/pc-5-detalle-reserva.jpg) |
